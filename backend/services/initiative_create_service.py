@@ -4,9 +4,9 @@ Initiative 워크벤치 — TVPLAT Initiative 생성.
 - 필드는 허용 목록으로 걸러 서버에서 검증하고, project / issuetype / label 은 서버가 고정한다.
   assignee 는 Unassigned 로 생성한다 (Owner 는 생성된 Jira 페이지에서 지정).
 - 사전 검증: TV Jira createmeta(PAT) 로 화면에 없는 필드 · 허용값 불일치 · Jira 필수 필드를 확인한다.
-- 생성(AD): Davis InitiativePage 와 동일하게 davis-db-api `POST /jira/issue`
+- 생성(AD, 선택): Davis InitiativePage 와 동일하게 davis-db-api `POST /jira/issue`
   (X-API-Key + X-Jira-Id / X-Jira-Password). davis key 가 없으면 TV Jira 에 Basic 인증으로 직접 생성.
-- 생성(token): INITIATIVE_CREATE_TOKEN_MODE=true 일 때만 BE TVJIRA_API_TOKEN 으로 생성.
+- 생성(token, 기본): BE TVJIRA_API_TOKEN 으로 생성. INITIATIVE_CREATE_TOKEN_MODE=false 면 끈다.
 비밀번호는 요청 처리 중에만 쓰고 저장 · 로그하지 않는다.
 """
 from __future__ import annotations
@@ -320,7 +320,7 @@ async def preflight(raw_fields: Any) -> dict[str, Any]:
 
 
 def token_mode_enabled() -> bool:
-    return _runtime_var("INITIATIVE_CREATE_TOKEN_MODE").lower() in ("1", "true", "yes")
+    return _runtime_var("INITIATIVE_CREATE_TOKEN_MODE").lower() not in ("0", "false", "no", "off")
 
 
 def auth_capabilities() -> dict[str, Any]:
@@ -397,7 +397,12 @@ async def _post_issue(fields: dict[str, Any], mode: str, jira_id: str, password:
         message, errors = _parse_jira_error(resp)
         status = resp.status_code
         if status in (401, 403):
-            message = f"Jira 인증 실패 (HTTP {status}) — AD ID / 비밀번호 확인" if mode == "ad" else message
+            hint = {
+                "tvjira-token": "TV Jira 토큰 인증 실패 — BE TVJIRA_API_TOKEN 확인",
+                "davis-db-api": "davis-db-api 인증 실패 — VALID_API_KEY(X-API-Key) 또는 AD ID / 비밀번호 확인",
+                "tvjira-basic": "TV Jira 인증 실패 — AD ID / 비밀번호 확인",
+            }[via]
+            message = f"{hint} (HTTP {status}): {message}"
         raise JiraCreateError(status, message, errors)
     data = resp.json()
     inner = data.get("data") if isinstance(data, dict) and isinstance(data.get("data"), dict) else data
@@ -413,7 +418,7 @@ async def create_initiative(
 ) -> dict[str, Any]:
     if mode == "token":
         if not token_mode_enabled():
-            raise InitiativeInputError("token 모드는 INITIATIVE_CREATE_TOKEN_MODE=true 일 때만 사용할 수 있습니다")
+            raise InitiativeInputError("token 모드가 꺼져 있습니다 (INITIATIVE_CREATE_TOKEN_MODE=false)")
     else:
         if not valid_jira_id(jira_id):
             raise InitiativeInputError("AD ID 형식이 올바르지 않습니다")

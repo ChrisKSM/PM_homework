@@ -108,7 +108,7 @@ function PreflightPanel({
 export default function InitiativeCreateDialog({ open, form, missingCount, errorCount, defaultJiraId, previousKey, onClose, onCreated }: Props) {
   const [adId, setAdId] = useState(defaultJiraId)
   const [password, setPassword] = useState('')
-  const [mode, setMode] = useState<'ad' | 'token'>('ad')
+  const [modeChoice, setMode] = useState<'ad' | 'token' | null>(null)
   const [dropInvalid, setDropInvalid] = useState(true)
   const [copied, setCopied] = useState(false)
   const localPayload = useMemo(() => buildInitiativePayload(form), [form])
@@ -121,6 +121,8 @@ export default function InitiativeCreateDialog({ open, form, missingCount, error
     retry: false,
     staleTime: 60 * 1000,
   })
+  const tokenAvailable = Boolean(preflight.data?.auth.token)
+  const mode = modeChoice ?? (tokenAvailable ? 'token' : 'ad')
 
   const create = useMutation({
     mutationFn: () =>
@@ -160,7 +162,6 @@ export default function InitiativeCreateDialog({ open, form, missingCount, error
 
   if (!open) return null
   const blocked = missingCount > 0 || errorCount > 0
-  const tokenAvailable = Boolean(preflight.data?.auth.token)
   const canSubmit = !create.isPending && !create.data && (mode === 'token' ? tokenAvailable : Boolean(adId.trim() && password))
   const createErr = create.error ? initiativeCreateError(create.error) : null
   const preflightErr = preflight.error ? initiativeCreateError(preflight.error).message : null
@@ -249,14 +250,14 @@ export default function InitiativeCreateDialog({ open, form, missingCount, error
                 </p>
                 {tokenAvailable ? (
                   <div className="mb-2 flex gap-1 rounded-lg bg-gray-100 p-1 text-xs">
-                    {(['ad', 'token'] as const).map((m) => (
+                    {(['token', 'ad'] as const).map((m) => (
                       <button
                         key={m}
                         type="button"
                         onClick={() => setMode(m)}
                         className={clsx('flex-1 rounded-md px-2 py-1 font-medium', mode === m ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500')}
                       >
-                        {m === 'ad' ? '내 AD 계정' : 'BE 토큰'}
+                        {m === 'ad' ? '내 AD 계정' : 'BE 토큰 (TVJIRA_API_TOKEN)'}
                       </button>
                     ))}
                   </div>
@@ -278,7 +279,9 @@ export default function InitiativeCreateDialog({ open, form, missingCount, error
                     </p>
                   </div>
                 ) : (
-                  <p className="text-[11px] text-gray-500">BE의 TVJIRA_API_TOKEN 계정으로 생성합니다. Reporter는 토큰 소유자가 됩니다.</p>
+                  <p className="text-[11px] text-gray-500" data-testid="token-mode-note">
+                    BE의 TVJIRA_API_TOKEN 계정으로 생성합니다. 비밀번호는 필요 없고, Reporter는 토큰 소유자가 됩니다.
+                  </p>
                 )}
                 <label className="mt-3 flex items-start gap-2 text-[11px] text-gray-600">
                   <input type="checkbox" className="mt-0.5" checked={dropInvalid} onChange={(e) => setDropInvalid(e.target.checked)} />

@@ -45,6 +45,8 @@ def env(monkeypatch):
         if path == "/rest/api/2/issue/createmeta/TVPLAT/issuetypes/10900":
             return httpx.Response(200, json={"values": META_FIELDS, "isLast": True})
         if request.method == "POST" and path in ("/jira/issue", "/rest/api/2/issue"):
+            if reject.get("__status__") == "401":
+                return httpx.Response(401, json={"errorMessages": ["Unauthorized"]})
             fields = entry["body"]["fields"]
             bad = {k: v for k, v in reject.items() if k in fields}
             if bad:
@@ -197,8 +199,6 @@ def test_input_validation(env):
     assert bad_id.status_code == 400
     no_pw = client.post("/api/initiative/create", json={"fields": FORM, "auth": {"mode": "ad", "jiraId": "seokmin.koh"}})
     assert no_pw.status_code == 400
-    token = client.post("/api/initiative/create", json={"fields": FORM, "auth": {"mode": "token"}})
-    assert token.status_code == 400 and "INITIATIVE_CREATE_TOKEN_MODE" in token.json()["detail"]
     bad_po = dict(FORM, customfield_35456=[{"name": "x; drop"}])
     assert client.post("/api/initiative/create/preflight", json={"fields": bad_po}).status_code == 400
     bad_date = dict(FORM, duedate="2026/12/31")
@@ -208,10 +208,40 @@ def test_input_validation(env):
     assert _creates(calls) == []
 
 
-def test_token_mode_when_enabled(env, monkeypatch):
-    monkeypatch.setenv("INITIATIVE_CREATE_TOKEN_MODE", "true")
+def test_token_mode_is_default_and_can_be_disabled(env, monkeypatch):
     client, calls, _ = env
+    assert client.get("/api/initiative/create/meta").json()["auth"]["token"] is True
     res = client.post("/api/initiative/create", json={"fields": FORM, "auth": {"mode": "token"}})
     assert res.status_code == 200, res.text
     assert res.json()["via"] == "tvjira-token"
-    assert _creates(calls)[0]["headers"]["authorization"] == "Bearer pat-token"
+    post = _creates(calls)[0]
+    assert post["host"] == "jira.test" and post["headers"]["authorization"] == "Bearer pat-token"
+
+    monkeypatch.setenv("INITIATIVE_CREATE_TOKEN_MODE", "false")
+    assert client.get("/api/initiative/create/meta").json()["auth"]["token"] is False
+    off = client.post("/api/initiative/create", json={"fields": FORM, "auth": {"mode": "token"}})
+    assert off.status_code == 400 and "INITIATIVE_CREATE_TOKEN_MODE=false" in off.json()["detail"]
+    assert len(_creates(calls)) == 1
+
+
+@pytest.mark.parametrize(
+    ("auth", "no_davis", "expect"),
+    [
+        ({"mode": "token"}, False, "TVJIRA_API_TOKEN"),
+        ({"mode": "ad", "jiraId": "seokmin.koh", "password": "pw"}, False, "VALID_API_KEY"),
+        ({"mode": "ad", "jiraId": "seokmin.koh", "password": "pw"}, True, "TV Jira 인증 실패"),
+    ],
+)
+def test_401_message_names_the_failing_path(env, monkeypatch, auth, no_davis, expect):
+    from services import initiative_org_service as org
+
+    if no_davis:
+        monkeypatch.setattr(org.settings, "davis_db_api_key", "")
+        for k in ("DAVIS_DB_API_KEY", "VALID_API_KEY", "REACT_APP_VALID_API_KEY"):
+            monkeypatch.delenv(k, raising=False)
+    client, _calls, reject = env
+    reject["__status__"] = "401"
+    res = client.post("/api/initiative/create", json={"fields": FORM, "auth": auth})
+    assert res.status_code == 401
+    message = res.json()["detail"]["message"]
+    assert expect in message and "HTTP 401" in message and "Unauthorized" in message
