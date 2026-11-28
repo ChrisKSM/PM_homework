@@ -24,6 +24,22 @@ type Tab = 'create' | 'clone' | 'review'
 
 const DRAFT_KEY = 'initiative-workbench-draft-v1'
 const CHECKS_KEY = 'initiative-workbench-review-checks-v1'
+const CREATED_KEY = 'initiative-workbench-last-created-v1'
+
+interface LastCreated {
+  key: string
+  url: string
+  at: string
+}
+
+function loadLastCreated(): LastCreated | null {
+  try {
+    const raw = localStorage.getItem(CREATED_KEY)
+    return raw ? (JSON.parse(raw) as LastCreated) : null
+  } catch {
+    return null
+  }
+}
 
 const TABS: { id: Tab; label: string; icon: typeof FilePlus2; desc: string }[] = [
   { id: 'create', label: '신규 생성', icon: FilePlus2, desc: '템플릿 기반 작성 · 자동 입력' },
@@ -48,6 +64,7 @@ export default function InitiativeWorkbenchPage() {
   const [showMissing, setShowMissing] = useState(false)
   const [dialogOpen, setDialogOpen] = useState(false)
   const [savedAt, setSavedAt] = useState<string | null>(null)
+  const [lastCreated, setLastCreated] = useState<LastCreated | null>(loadLastCreated)
   const org = useInitiativeOrg()
   const orgSource = useMemo(
     () => ({
@@ -77,6 +94,11 @@ export default function InitiativeWorkbenchPage() {
   useEffect(() => {
     localStorage.setItem(CHECKS_KEY, JSON.stringify(checks))
   }, [checks])
+
+  useEffect(() => {
+    if (lastCreated) localStorage.setItem(CREATED_KEY, JSON.stringify(lastCreated))
+    else localStorage.removeItem(CREATED_KEY)
+  }, [lastCreated])
 
   const reqList = useMemo(() => fieldRequirements(form), [form])
   const reqs = useMemo(
@@ -154,6 +176,19 @@ export default function InitiativeWorkbenchPage() {
           })}
         </ol>
 
+        {lastCreated ? (
+          <div className="flex flex-wrap items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm text-emerald-900">
+            <CheckCircle2 size={16} />
+            <span>
+              이 초안으로 <b>{lastCreated.key}</b>를 생성했습니다 ({lastCreated.at}).
+            </span>
+            <a href={lastCreated.url} target="_blank" rel="noreferrer" className="font-semibold underline">
+              Jira에서 열기
+            </a>
+            <span className="text-xs text-emerald-700">다시 생성하면 Initiative가 하나 더 만들어집니다. 새 과제는 '초안 비우기' 후 작성하세요.</span>
+          </div>
+        ) : null}
+
         <div className="flex flex-wrap gap-2">
           {TABS.map((t) => {
             const Icon = t.icon
@@ -209,6 +244,7 @@ export default function InitiativeWorkbenchPage() {
                 onReset={() => {
                   setForm(emptyInitiativeForm())
                   setShowMissing(false)
+                  setLastCreated(null)
                 }}
                 savedAt={savedAt}
               />
@@ -233,7 +269,16 @@ export default function InitiativeWorkbenchPage() {
         form={form}
         missingCount={missingCount}
         errorCount={errorCount}
+        defaultJiraId={org.currentUser.name}
+        previousKey={lastCreated?.key ?? null}
         onClose={() => setDialogOpen(false)}
+        onCreated={(r) =>
+          setLastCreated({
+            key: r.key,
+            url: r.url,
+            at: new Date().toLocaleString('ko-KR', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }),
+          })
+        }
       />
     </>
   )
