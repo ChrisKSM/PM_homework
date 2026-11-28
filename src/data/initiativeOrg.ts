@@ -117,13 +117,22 @@ const COMPONENT_OWNERS: Record<string, string[]> = {
   'kyungdug.hong': ['davis'],
 }
 
+/** 로그인 연동 전 — Reporter / 기본 PO 계정 (Jira username) */
+export const REPORTER_JIRA_ID = 'seokmin.koh'
+export const DEFAULT_PO_JIRA_ID = 'inhoon.kim'
+export const DEFAULT_PO_TEAM = 'webOS PO'
+
+export function buildDirectory(teams: OrgTeam[]): DirectoryUser[] {
+  return teams.flatMap((t) =>
+    t.members.map((m) => ({ name: m.jiraId, displayName: m.displayName, team: t.name, components: COMPONENT_OWNERS[m.jiraId] ?? [] }))
+  )
+}
+
 export const MOCK_ORG_TEAMS = parseOrganization(MOCK_RPS_ORGANIZATION)
 
-export const MOCK_DIRECTORY: DirectoryUser[] = MOCK_ORG_TEAMS.flatMap((t) =>
-  t.members.map((m) => ({ name: m.jiraId, displayName: m.displayName, team: t.name, components: COMPONENT_OWNERS[m.jiraId] ?? [] }))
-)
+export const MOCK_DIRECTORY: DirectoryUser[] = buildDirectory(MOCK_ORG_TEAMS)
 
 const byId = (id: string) => MOCK_DIRECTORY.find((u) => u.name === id) ?? MOCK_DIRECTORY[0]
 
-export const MOCK_CURRENT_USER = byId('seokmin.koh')
-export const MOCK_DEFAULT_PO = byId('inhoon.kim')
+export const MOCK_CURRENT_USER = byId(REPORTER_JIRA_ID)
+export const MOCK_DEFAULT_PO = byId(DEFAULT_PO_JIRA_ID)

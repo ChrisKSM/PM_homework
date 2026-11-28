@@ -1,6 +1,8 @@
 #!/bin/sh
 # FE pod — 과제: Initiative 워크벤치 (/initiative, 사이드바 맨 아래 '과제')
-#   생성 자동화 · 필수 필드 가이드 · Owner 조직 선택 · Due/Release Sprint sync · PO/ELT 리뷰 가이드 (UI only, mock)
+#   생성 자동화 · 필수 필드 가이드 · Owner 조직 선택 · Due/Release Sprint sync · PO/ELT 리뷰 가이드
+#   조직(팀·파트)은 BE /api/initiative/org/* (davis-db-api 프록시) — 실패 시 Mock 조직 폴백
+#   BE: scripts/patch-be-initiative-org-from-github.sh
 #
 #   curl -fsSL "https://raw.githubusercontent.com/ChrisKSM/PM_homework/cursor/initiative-workbench-724f/scripts/patch-fe-initiative-workbench-from-github.sh" | sh
 #
@@ -26,6 +28,8 @@ fetch src/components/layout/Sidebar.tsx
 fetch src/pages/InitiativeWorkbenchPage.tsx
 fetch src/data/initiativeTemplate.ts
 fetch src/data/initiativeOrg.ts
+fetch src/api/initiativeOrgApi.ts
+fetch src/hooks/useInitiativeOrg.ts
 fetch src/utils/initiativeSprint.ts
 fetch src/utils/initiativeValidation.ts
 fetch src/utils/initiativeAutofill.ts
@@ -42,6 +46,7 @@ fetch scripts/patch-fe-initiative-workbench-from-github.sh
 grep -q 'path="initiative"' src/App.tsx && echo "  OK  route /initiative"
 grep -q "TASK_NAV" src/components/layout/Sidebar.tsx && echo "  OK  사이드바 맨 아래 '과제'"
 grep -q "OrgMemberBrowser" src/components/initiative/InitiativeOwnerPicker.tsx && echo "  OK  Owner/PO 조직(팀·파트) 선택"
+grep -q "useInitiativeOrg" src/pages/InitiativeWorkbenchPage.tsx && echo "  OK  조직 = BE /api/initiative/org (Davis) · Mock 폴백"
 grep -q "'scopeOfChange'" src/data/initiativeTemplate.ts && echo "  OK  Scope of Change 임시 키"
 
 if [ "${RUN_BUILD:-1}" = "1" ] && command -v npm >/dev/null 2>&1; then

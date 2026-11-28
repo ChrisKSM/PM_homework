@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { clsx } from 'clsx'
+import { useQuery } from '@tanstack/react-query'
 import { ChevronRight, Search, Sparkles, UsersRound, X } from 'lucide-react'
 import type { DirectoryUser } from '../../data/initiativeTemplate'
 import { PART_STAFF, partOfMember, teamMembers, type OrgTeam, type TeamOrganization } from '../../data/initiativeOrg'
@@ -12,6 +13,16 @@ export interface OwnerOrgSource {
   partsByTeam: Record<string, TeamOrganization>
   /** 접속 계정의 팀 — 조직 선택 기본값 */
   defaultTeam: string
+  source?: 'davis' | 'mock' | 'loading'
+  note?: string | null
+  /** 파트 구성 lazy 조회 (davis `/mongodb/team_organizations/{team}`) */
+  fetchParts?: (team: string) => Promise<TeamOrganization>
+}
+
+const SOURCE_BADGE: Record<NonNullable<OwnerOrgSource['source']>, { label: string; cls: string }> = {
+  davis: { label: 'Davis 조직', cls: 'bg-emerald-50 text-emerald-700 ring-emerald-200' },
+  mock: { label: 'Mock 조직', cls: 'bg-amber-50 text-amber-700 ring-amber-200' },
+  loading: { label: '조직 불러오는 중', cls: 'bg-gray-100 text-gray-500 ring-gray-200' },
 }
 
 interface Props {
@@ -35,8 +46,23 @@ function OrgMemberBrowser({ org, onPick }: { org: OwnerOrgSource; onPick: (owner
   const [teamName, setTeamName] = useState(org.defaultTeam)
   const [part, setPart] = useState('')
   const team = org.teams.find((t) => t.name === teamName)
-  const partData = org.partsByTeam[teamName]
+
+  useEffect(() => {
+    if (teamName && org.teams.some((t) => t.name === teamName)) return
+    setTeamName(org.teams.some((t) => t.name === org.defaultTeam) ? org.defaultTeam : '')
+    setPart('')
+  }, [org.teams, org.defaultTeam, teamName])
+
+  const partsQ = useQuery({
+    queryKey: ['initiative-org-parts', teamName],
+    queryFn: () => org.fetchParts!(teamName),
+    enabled: Boolean(org.fetchParts && team),
+    staleTime: 10 * 60 * 1000,
+    retry: false,
+  })
+  const partData: TeamOrganization | undefined = org.partsByTeam[teamName] ?? partsQ.data
   const members = team ? teamMembers(team, partData, part) : []
+  const badge = org.source ? SOURCE_BADGE[org.source] : null
 
   return (
     <div className="rounded-lg border border-surface-border bg-surface-page/60">
@@ -47,14 +73,28 @@ function OrgMemberBrowser({ org, onPick }: { org: OwnerOrgSource; onPick: (owner
       >
         <ChevronRight size={13} className={clsx('text-gray-400 transition-transform', showMembers && 'rotate-90')} />
         <UsersRound size={13} className="text-gray-500" />
-        <span className="font-semibold">조직에서 선택</span>
-        <span className="text-gray-400">
+        <span className="shrink-0 whitespace-nowrap font-semibold">조직에서 선택</span>
+        <span className="min-w-0 truncate text-gray-400">
           · {teamName || '팀 미선택'}
           {part ? ` / ${part === PART_STAFF ? '팀 스태프' : part}` : ''} ({members.length})
         </span>
+        {badge ? (
+          <span
+            className={clsx('ml-auto shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold ring-1', badge.cls)}
+            title={org.note ?? undefined}
+            data-org-source={org.source}
+          >
+            {badge.label}
+          </span>
+        ) : null}
       </button>
       {showMembers ? (
         <div className="space-y-2 border-t border-surface-border px-3 py-2.5">
+          {org.source === 'mock' && org.note ? (
+            <p className="rounded-md bg-amber-50 px-2 py-1 text-[11px] text-amber-800">
+              Davis 조직 API 연결 실패 → 샘플 조직 표시 중 ({org.note})
+            </p>
+          ) : null}
           <div className="flex flex-wrap gap-2">
             <select
               className={selectClass}
@@ -85,6 +125,7 @@ function OrgMemberBrowser({ org, onPick }: { org: OwnerOrgSource; onPick: (owner
                 ) : null}
               </select>
             ) : null}
+            {partsQ.isFetching ? <span className="self-center text-[11px] text-gray-400">파트 불러오는 중…</span> : null}
           </div>
           {members.length === 0 ? (
             <p className="py-2 text-center text-[11px] text-gray-400">{teamName ? '멤버 없음' : '팀을 선택하세요'}</p>

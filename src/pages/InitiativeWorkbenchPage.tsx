@@ -8,13 +8,7 @@ import InitiativeCreateDialog from '../components/initiative/InitiativeCreateDia
 import InitiativeCreateForm from '../components/initiative/InitiativeCreateForm'
 import InitiativeReviewGuide from '../components/initiative/InitiativeReviewGuide'
 import { INITIATIVE_TEMPLATE_KEY, REVIEW_STAGES, type InitiativeFieldId } from '../data/initiativeTemplate'
-import {
-  MOCK_CURRENT_USER,
-  MOCK_DEFAULT_PO,
-  MOCK_DIRECTORY,
-  MOCK_ORG_TEAMS,
-  MOCK_TEAM_ORGANIZATIONS,
-} from '../data/initiativeOrg'
+import { useInitiativeOrg } from '../hooks/useInitiativeOrg'
 import { computeAutofill, recommendOwners } from '../utils/initiativeAutofill'
 import { sprintCalendar } from '../utils/initiativeSprint'
 import {
@@ -30,8 +24,6 @@ type Tab = 'create' | 'clone' | 'review'
 
 const DRAFT_KEY = 'initiative-workbench-draft-v1'
 const CHECKS_KEY = 'initiative-workbench-review-checks-v1'
-
-const ORG_SOURCE = { teams: MOCK_ORG_TEAMS, partsByTeam: MOCK_TEAM_ORGANIZATIONS, defaultTeam: MOCK_CURRENT_USER.team }
 
 const TABS: { id: Tab; label: string; icon: typeof FilePlus2; desc: string }[] = [
   { id: 'create', label: '신규 생성', icon: FilePlus2, desc: '템플릿 기반 작성 · 자동 입력' },
@@ -56,6 +48,18 @@ export default function InitiativeWorkbenchPage() {
   const [showMissing, setShowMissing] = useState(false)
   const [dialogOpen, setDialogOpen] = useState(false)
   const [savedAt, setSavedAt] = useState<string | null>(null)
+  const org = useInitiativeOrg()
+  const orgSource = useMemo(
+    () => ({
+      teams: org.teams,
+      partsByTeam: org.partsByTeam,
+      defaultTeam: org.currentUser.team,
+      source: org.source,
+      note: org.note,
+      fetchParts: org.fetchParts,
+    }),
+    [org]
+  )
 
   const sprints = useMemo(() => {
     const y = new Date().getFullYear()
@@ -82,10 +86,10 @@ export default function InitiativeWorkbenchPage() {
   const issues = useMemo(() => formIssues(form), [form])
   const po = stageProgress(reqList, 'po')
   const elt = stageProgress(reqList, 'elt')
-  const ownerCandidates = useMemo(() => recommendOwners(form, MOCK_DIRECTORY, MOCK_CURRENT_USER), [form])
+  const ownerCandidates = useMemo(() => recommendOwners(form, org.directory, org.currentUser), [form, org])
   const autofill = useMemo(
-    () => computeAutofill(form, { sprints, directory: MOCK_DIRECTORY, reporter: MOCK_CURRENT_USER, defaultPo: MOCK_DEFAULT_PO }),
-    [form, sprints]
+    () => computeAutofill(form, { sprints, directory: org.directory, reporter: org.currentUser, defaultPo: org.defaultPo }),
+    [form, sprints, org]
   )
   const missingCount = reqList.filter((r) => r.required && !r.filled).length
   const errorCount = issues.filter((i) => i.level === 'error').length
@@ -183,9 +187,9 @@ export default function InitiativeWorkbenchPage() {
               issues={issues}
               showMissing={showMissing}
               sprints={sprints}
-              directory={MOCK_DIRECTORY}
+              directory={org.directory}
               ownerCandidates={ownerCandidates}
-              org={ORG_SOURCE}
+              org={orgSource}
               syncDue={syncDue}
               onSyncDueChange={setSyncDue}
             />

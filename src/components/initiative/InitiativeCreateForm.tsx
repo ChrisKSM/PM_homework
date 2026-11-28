@@ -14,6 +14,7 @@ import { TEST_PLAN_SKELETON, type OwnerCandidate, milestoneSpTotal } from '../..
 import { sprintByName, sprintChangeDeadline, sprintForDate, type Sprint } from '../../utils/initiativeSprint'
 import { ChipSelect, ChoiceCards, FieldShell, SectionCard, inputClass } from './InitiativeFieldShell'
 import InitiativeOwnerPicker, { type OwnerOrgSource } from './InitiativeOwnerPicker'
+import { DEFAULT_PO_TEAM } from '../../data/initiativeOrg'
 
 interface Props {
   form: InitiativeForm
@@ -137,7 +138,7 @@ export default function InitiativeCreateForm({
               onChange={(po) => onChange({ po })}
               directory={directory}
               placeholder="PO 검색"
-              org={{ ...org, defaultTeam: 'webOS PO' }}
+              org={{ ...org, defaultTeam: DEFAULT_PO_TEAM }}
             />
           </div>
         </div>
