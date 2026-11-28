@@ -1,6 +1,9 @@
 #!/bin/sh
-# BE pod — Initiative 워크벤치 조직 프록시 (davis-db-api /rps/organization, /mongodb/team_organizations/{team})
-#   GET /api/initiative/org/ping | /teams | /teams/{team}/parts
+# BE pod — Initiative 워크벤치: 조직 프록시 + TVPLAT Initiative 생성
+#   GET  /api/initiative/org/ping | /teams | /teams/{team}/parts   (davis-db-api /rps/organization, /mongodb/team_organizations)
+#   GET  /api/initiative/create/meta        (TV Jira createmeta — TVJIRA_API_TOKEN)
+#   POST /api/initiative/create/preflight   (허용 필드 · 허용값 · 필수 필드 · Scope of Change field id)
+#   POST /api/initiative/create             (AD 계정 → davis-db-api POST /jira/issue, davis key 없으면 TV Jira Basic)
 #   X-API-Key: settings.davis_db_api_key → Variables DAVIS_DB_API_KEY / VALID_API_KEY / REACT_APP_VALID_API_KEY
 #
 #   curl -fsSL "https://raw.githubusercontent.com/ChrisKSM/PM_homework/cursor/initiative-workbench-724f/scripts/patch-be-initiative-org-from-github.sh" | sh
@@ -21,20 +24,18 @@ fetch() {
   echo "  + $2"
 }
 
-echo "=== BE Initiative 조직 프록시 @ ${REF} ==="
-fetch backend/services/initiative_org_service.py services/initiative_org_service.py
-fetch backend/routers/initiative_org.py routers/initiative_org.py
-fetch backend/tests/test_initiative_org.py tests/test_initiative_org.py
-fetch scripts/patch-be-initiative-org-from-github.sh scripts/patch-be-initiative-org-from-github.sh
-
-if grep -q "initiative_org" main.py; then
-  echo "  OK  main.py initiative_org (이미 등록)"
-else
-  python3 - <<'EOF'
-block = """
+register_router() {
+  if grep -q "routers import $1" main.py; then
+    echo "  OK  main.py $1 (이미 등록)"
+    return
+  fi
+  ROUTER="$1" python3 - <<'PY'
+import os
+name = os.environ["ROUTER"]
+block = f"""
 try:
-    from routers import initiative_org
-    app.include_router(initiative_org.router)
+    from routers import {name}
+    app.include_router({name}.router)
 except ImportError:
     pass
 """
@@ -45,16 +46,31 @@ if marker in src:
 else:
     src = src.rstrip("\n") + "\n\n" + block
 open("main.py", "w", encoding="utf-8").write(src)
-EOF
-  echo "  +   main.py include_router(initiative_org)"
-fi
+PY
+  echo "  +   main.py include_router($1)"
+}
 
-python3 -c "import sys; sys.path.insert(0, '.'); import routers.initiative_org" && echo "  OK  import routers.initiative_org"
+echo "=== BE Initiative 조직 · 생성 @ ${REF} ==="
+fetch backend/services/initiative_org_service.py services/initiative_org_service.py
+fetch backend/services/initiative_create_service.py services/initiative_create_service.py
+fetch backend/routers/initiative_org.py routers/initiative_org.py
+fetch backend/routers/initiative_create.py routers/initiative_create.py
+fetch backend/tests/test_initiative_org.py tests/test_initiative_org.py
+fetch backend/tests/test_initiative_create.py tests/test_initiative_create.py
+fetch scripts/patch-be-initiative-org-from-github.sh scripts/patch-be-initiative-org-from-github.sh
+
+register_router initiative_org
+register_router initiative_create
+
+python3 -c "import sys; sys.path.insert(0, '.'); import routers.initiative_org, routers.initiative_create" \
+  && echo "  OK  import routers.initiative_org / initiative_create"
 
 echo ""
 echo "Variables 에 VALID_API_KEY (또는 DAVIS_DB_API_KEY) 등록 — Davis InitiativePage 와 같은 키"
 echo "  base URL 기본값: https://davis-db-api.apps.axstudio.lge.com (DAVIS_DB_API_BASE_URL 로 변경)"
+echo "Initiative 생성: TVJIRA_API_TOKEN 이 있으면 createmeta 사전 검증 (없어도 생성은 동작)"
+echo "  BE 토큰으로 생성(선택): INITIATIVE_CREATE_TOKEN_MODE=true"
 echo "Next: sh scripts/restart-be-route-port.sh"
-echo "      curl -s localhost:8000/api/initiative/org/ping   # configured:true 확인"
-echo "      curl -s localhost:8000/api/initiative/org/teams | head -c 300"
+echo "      curl -s localhost:8000/api/initiative/org/ping           # configured:true"
+echo "      curl -s localhost:8000/api/initiative/create/meta | head -c 300   # meta.available:true"
 echo "=== Done ==="
