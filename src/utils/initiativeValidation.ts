@@ -133,7 +133,6 @@ function filledValue(form: InitiativeForm, id: InitiativeFieldId): boolean {
 
 const ALWAYS_REQUIRED: InitiativeFieldId[] = [
   'summary',
-  'assignee',
   'fixVersion',
   'grouping',
   'categorization',

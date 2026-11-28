@@ -68,7 +68,7 @@ export const FIELD_GUIDES: Record<InitiativeFieldId, InitiativeFieldGuide> = {
     label: 'Assignee (Initiative Owner)',
     stage: 'po',
     jiraField: 'assignee',
-    guide: 'INITIATIVE REPORTER가 우선 선정하고 PO Review와 ELT Review를 거쳐 확정한다.',
+    guide: 'INITIATIVE REPORTER가 우선 선정하고 PO Review와 ELT Review를 거쳐 확정한다. 워크벤치는 Unassigned로 생성하므로 생성된 Jira 페이지에서 지정한다.',
   },
   fixVersion: {
     id: 'fixVersion',
@@ -303,7 +303,7 @@ export const REVIEW_CHECKLIST: Record<ReviewStage, ReviewCheckItem[]> = {
     { id: 'po-title', area: 'spec', text: 'Summary가 목적을 드러내고 prefix/suffix 규칙을 지키는가', fields: ['summary'] },
     { id: 'po-feature', area: 'spec', text: '피처 상세가 사용자 관점에서 기존 대비 이점을 설명하는가', fields: ['whyWhat'] },
     { id: 'po-ver', area: 'scope', text: 'Fix Version (Initial / MRs) 적용 대상 플랫폼이 맞는가', fields: ['fixVersion'] },
-    { id: 'po-owner', area: 'scope', text: 'Initiative Owner가 적합한가 (PO 확정)', fields: ['assignee'] },
+    { id: 'po-owner', area: 'scope', text: 'Initiative Owner가 적합한가 (PO 확정 — 생성 후 Jira에서 Assignee 지정)', fields: [] },
   ],
   elt: [
     { id: 'elt-scope', area: 'scope', text: 'Development Scope · SoC Dependency가 실제 변경점과 일치하는가', fields: ['developmentScope', 'socDependency'] },

@@ -196,6 +196,11 @@ export default function InitiativeCreateDialog({ open, form, missingCount, error
                   Jira에서 열기 <ExternalLink size={12} />
                 </a>
                 <p className="text-[11px] text-emerald-700">경유: {result.via} · 전송 필드 {result.sentFields.length}개</p>
+                <p className="text-[11px] text-emerald-800" data-testid="assignee-note">
+                  {result.droppedFields.some((d) => d.field === 'assignee')
+                    ? 'Unassigned 지정이 빠져 Jira 기본 담당자 규칙이 적용됐을 수 있습니다 — Jira에서 Assignee를 확인하세요.'
+                    : 'Assignee는 Unassigned — Jira 페이지에서 Initiative Owner를 지정하세요.'}
+                </p>
                 {result.droppedFields.length > 0 ? (
                   <div className="rounded-md bg-white/70 px-2 py-1.5 text-amber-900">
                     <p className="font-semibold">빠진 필드 — Jira에서 직접 입력하세요</p>

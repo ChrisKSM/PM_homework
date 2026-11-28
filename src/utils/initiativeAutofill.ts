@@ -32,29 +32,6 @@ function toOwner(u: DirectoryUser): InitiativeOwner {
   return { name: u.name, displayName: u.displayName, team: u.team }
 }
 
-export function recommendOwners(
-  form: InitiativeForm,
-  directory: DirectoryUser[],
-  reporter: DirectoryUser
-): OwnerCandidate[] {
-  const comps = form.components
-    .split(',')
-    .map((c) => c.trim().toLowerCase())
-    .filter(Boolean)
-  const out: OwnerCandidate[] = []
-  for (const user of directory) {
-    const hits = user.components.filter((p) => comps.some((c) => c.startsWith(p.toLowerCase())))
-    if (hits.length) {
-      const exact = hits.filter((p) => comps.includes(p.toLowerCase())).length
-      out.push({ user, score: 80 + hits.length * 5 + exact * 10, reason: `Component ${hits.join(', ')} 담당` })
-    }
-  }
-  if (!out.some((c) => c.user.name === reporter.name)) {
-    out.push({ user: reporter, score: 50, reason: 'Reporter 우선 선정 (PO/ELT Review에서 확정)' })
-  }
-  return out.sort((a, b) => b.score - a.score)
-}
-
 function effortFromSp(sp: number): string | null {
   if (!sp) return null
   if (sp <= 50) return 'Small'
@@ -88,10 +65,6 @@ export function computeAutofill(
 
   const nonProduct = Boolean(next.categorization) && !['Product', 'PoC'].includes(next.categorization)
 
-  if (!next.assignee) {
-    const top = recommendOwners(next, ctx.directory, ctx.reporter)[0]
-    if (top) set('assignee', toOwner(top.user), 'assignee', `${top.user.displayName} (${top.user.name})`, top.reason)
-  }
   if (!next.po) {
     set('po', toOwner(ctx.defaultPo), 'po', `${ctx.defaultPo.displayName} (${ctx.defaultPo.name})`, '조직 기본 PO')
   }

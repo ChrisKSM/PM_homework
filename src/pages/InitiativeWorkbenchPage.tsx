@@ -9,7 +9,7 @@ import InitiativeCreateForm from '../components/initiative/InitiativeCreateForm'
 import InitiativeReviewGuide from '../components/initiative/InitiativeReviewGuide'
 import { INITIATIVE_TEMPLATE_KEY, REVIEW_STAGES, type InitiativeFieldId } from '../data/initiativeTemplate'
 import { useInitiativeOrg } from '../hooks/useInitiativeOrg'
-import { computeAutofill, recommendOwners } from '../utils/initiativeAutofill'
+import { computeAutofill } from '../utils/initiativeAutofill'
 import { sprintCalendar } from '../utils/initiativeSprint'
 import {
   emptyInitiativeForm,
@@ -108,7 +108,6 @@ export default function InitiativeWorkbenchPage() {
   const issues = useMemo(() => formIssues(form), [form])
   const po = stageProgress(reqList, 'po')
   const elt = stageProgress(reqList, 'elt')
-  const ownerCandidates = useMemo(() => recommendOwners(form, org.directory, org.currentUser), [form, org])
   const autofill = useMemo(
     () => computeAutofill(form, { sprints, directory: org.directory, reporter: org.currentUser, defaultPo: org.defaultPo }),
     [form, sprints, org]
@@ -185,6 +184,7 @@ export default function InitiativeWorkbenchPage() {
             <a href={lastCreated.url} target="_blank" rel="noreferrer" className="font-semibold underline">
               Jira에서 열기
             </a>
+            <span className="text-xs text-emerald-700">Assignee는 Unassigned — Jira 페이지에서 지정하세요.</span>
             <span className="text-xs text-emerald-700">다시 생성하면 Initiative가 하나 더 만들어집니다. 새 과제는 '초안 비우기' 후 작성하세요.</span>
           </div>
         ) : null}
@@ -223,7 +223,6 @@ export default function InitiativeWorkbenchPage() {
               showMissing={showMissing}
               sprints={sprints}
               directory={org.directory}
-              ownerCandidates={ownerCandidates}
               org={orgSource}
               syncDue={syncDue}
               onSyncDueChange={setSyncDue}

@@ -104,6 +104,7 @@ def test_preflight_resolves_scope_and_reports_meta_issues(env):
     assert body["scopeOfChangeField"] == "customfield_99001"
     assert f["customfield_99001"] == {"value": "Local change"}
     assert "reporter" in body["ignoredKeys"]
+    assert "assignee" in body["ignoredKeys"] and f["assignee"] == {"name": None}
     checks = body["checks"]
     assert "customfield_37112" in checks["notOnScreen"]
     assert checks["invalidValues"][0]["field"] == "customfield_35541"
@@ -129,7 +130,22 @@ def test_create_via_davis_with_ad_headers_and_drops_invalid(env):
     assert post["headers"]["x-jira-password"] == "pw!"
     sent = post["body"]["fields"]
     assert sent["project"] == {"key": "TVPLAT"} and "reporter" not in sent
+    assert sent["assignee"] == {"name": None}
     assert sent["customfield_99001"] == {"value": "Local change"}
+
+
+def test_create_falls_back_when_jira_requires_assignee(env):
+    client, calls, reject = env
+    reject["assignee"] = "Issues must be assigned."
+    res = client.post(
+        "/api/initiative/create",
+        json={"fields": FORM, "auth": {"mode": "ad", "jiraId": "seokmin.koh", "password": "pw"}},
+    )
+    assert res.status_code == 200, res.text
+    assert any(d["field"] == "assignee" for d in res.json()["droppedFields"])
+    posts = _creates(calls)
+    assert posts[0]["body"]["fields"]["assignee"] == {"name": None}
+    assert "assignee" not in posts[1]["body"]["fields"]
 
 
 def test_create_retries_without_fields_jira_rejects(env):
@@ -183,8 +199,8 @@ def test_input_validation(env):
     assert no_pw.status_code == 400
     token = client.post("/api/initiative/create", json={"fields": FORM, "auth": {"mode": "token"}})
     assert token.status_code == 400 and "INITIATIVE_CREATE_TOKEN_MODE" in token.json()["detail"]
-    bad_assignee = dict(FORM, assignee={"name": "x; drop"})
-    assert client.post("/api/initiative/create/preflight", json={"fields": bad_assignee}).status_code == 400
+    bad_po = dict(FORM, customfield_35456=[{"name": "x; drop"}])
+    assert client.post("/api/initiative/create/preflight", json={"fields": bad_po}).status_code == 400
     bad_date = dict(FORM, duedate="2026/12/31")
     assert client.post("/api/initiative/create/preflight", json={"fields": bad_date}).status_code == 400
     no_summary = {k: v for k, v in FORM.items() if k != "summary"}

@@ -32,7 +32,6 @@ export function buildInitiativePayload(form: InitiativeForm): Record<string, unk
     components: form.components.trim()
       ? form.components.split(',').map((c) => ({ name: c.trim() })).filter((c) => c.name)
       : [{ name: 'NA' }],
-    assignee: form.assignee ? { name: form.assignee.name } : undefined,
     customfield_35456: form.po ? [{ name: form.po.name }] : undefined,
     fixVersions: form.fixVersions.length ? form.fixVersions.map((name) => ({ name })) : undefined,
     duedate: form.dueDate || undefined,

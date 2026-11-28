@@ -88,7 +88,7 @@ export default function InitiativeAssistantPanel({
             </span>
           </div>
           <p className="mt-1 text-[11px] leading-relaxed text-indigo-900/70">
-            Owner · PO 할당, Due Date ↔ Release Sprint, Fix Version, 과제 성격별 NA 기본값을 채웁니다. 입력한 값은 덮어쓰지 않습니다.
+            PO 할당, Due Date ↔ Release Sprint, Fix Version, 과제 성격별 NA 기본값을 채웁니다. 입력한 값은 덮어쓰지 않습니다.
           </p>
           {autofillPreview.length > 0 ? (
             <>

@@ -2,6 +2,7 @@
 Initiative 워크벤치 — TVPLAT Initiative 생성.
 
 - 필드는 허용 목록으로 걸러 서버에서 검증하고, project / issuetype / label 은 서버가 고정한다.
+  assignee 는 Unassigned 로 생성한다 (Owner 는 생성된 Jira 페이지에서 지정).
 - 사전 검증: TV Jira createmeta(PAT) 로 화면에 없는 필드 · 허용값 불일치 · Jira 필수 필드를 확인한다.
 - 생성(AD): Davis InitiativePage 와 동일하게 davis-db-api `POST /jira/issue`
   (X-API-Key + X-Jira-Id / X-Jira-Password). davis key 가 없으면 TV Jira 에 Basic 인증으로 직접 생성.
@@ -44,7 +45,7 @@ _TEXT_FIELDS = {"description", "customfield_37111", "customfield_37112", "custom
 _CORE_FIELDS = {"project", "issuetype", "summary"}
 
 ALLOWED_FIELDS = (
-    {"summary", "components", "assignee", "fixVersions", "labels"}
+    {"summary", "components", "fixVersions", "labels"}
     | _USER_FIELDS
     | _OPTION_FIELDS
     | _MULTI_OPTION_FIELDS
@@ -106,7 +107,7 @@ def _user(v: Any, field: str) -> dict[str, str]:
 
 
 def sanitize_fields(raw: Any) -> tuple[dict[str, Any], list[str]]:
-    """허용 목록 · 형식 검증. (fields, ignoredKeys) — project/issuetype/label 은 서버 고정."""
+    """허용 목록 · 형식 검증. (fields, ignoredKeys) — project/issuetype/label/assignee(Unassigned) 는 서버 고정."""
     if not isinstance(raw, dict):
         raise InitiativeInputError("fields 는 객체여야 합니다")
     fields: dict[str, Any] = {}
@@ -121,8 +122,6 @@ def sanitize_fields(raw: Any) -> tuple[dict[str, Any], list[str]]:
             continue
         if key == "summary":
             fields[key] = _name(value, key)
-        elif key == "assignee":
-            fields[key] = _user(value, key)
         elif key in _USER_FIELDS:
             users = value if isinstance(value, list) else [value]
             fields[key] = [_user(u, key) for u in users[:20]]
@@ -153,6 +152,8 @@ def sanitize_fields(raw: Any) -> tuple[dict[str, Any], list[str]]:
         raise InitiativeInputError("summary 는 필수입니다")
     labels = [x for x in fields.get("labels", []) if x != CREATED_LABEL]
     fields["labels"] = [CREATED_LABEL, *labels]
+    # 생략하면 Jira 기본 담당자 규칙(Component lead · Project lead)이 적용되므로 명시적으로 비운다
+    fields["assignee"] = {"name": None}
     fields["project"] = {"key": PROJECT_KEY}
     fields["issuetype"] = {"name": ISSUE_TYPE}
     return fields, ignored

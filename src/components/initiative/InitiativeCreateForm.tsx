@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { clsx } from 'clsx'
-import { CalendarClock, Link2, Link2Off, Plus, Trash2, Wand2 } from 'lucide-react'
+import { CalendarClock, Link2, Link2Off, Plus, Trash2, UserX, Wand2 } from 'lucide-react'
 import {
   DESCRIPTION_SECTIONS,
   FIELD_GUIDES,
@@ -10,7 +10,7 @@ import {
 } from '../../data/initiativeTemplate'
 import type { FieldRequirement, FormIssue, InitiativeForm } from '../../utils/initiativeValidation'
 import { EMPTY_MILESTONE } from '../../utils/initiativeValidation'
-import { TEST_PLAN_SKELETON, type OwnerCandidate, milestoneSpTotal } from '../../utils/initiativeAutofill'
+import { TEST_PLAN_SKELETON, milestoneSpTotal } from '../../utils/initiativeAutofill'
 import { sprintByName, sprintChangeDeadline, sprintForDate, type Sprint } from '../../utils/initiativeSprint'
 import { ChipSelect, ChoiceCards, FieldShell, SectionCard, inputClass } from './InitiativeFieldShell'
 import InitiativeOwnerPicker, { type OwnerOrgSource } from './InitiativeOwnerPicker'
@@ -24,7 +24,6 @@ interface Props {
   showMissing: boolean
   sprints: Sprint[]
   directory: DirectoryUser[]
-  ownerCandidates: OwnerCandidate[]
   org: OwnerOrgSource
   syncDue: boolean
   onSyncDueChange: (v: boolean) => void
@@ -68,7 +67,6 @@ export default function InitiativeCreateForm({
   showMissing,
   sprints,
   directory,
-  ownerCandidates,
   org,
   syncDue,
   onSyncDueChange,
@@ -107,7 +105,7 @@ export default function InitiativeCreateForm({
 
   return (
     <div className="space-y-5">
-      <SectionCard index={1} title="기본 정보" stage="PO Review" desc="과제 목적과 Owner — Reporter가 1차 작성">
+      <SectionCard index={1} title="기본 정보" stage="PO Review" desc="과제 목적과 PO — Reporter가 1차 작성">
         <FieldShell {...shell('summary')}>
           <input
             className={inputClass}
@@ -120,13 +118,14 @@ export default function InitiativeCreateForm({
 
         <div className="grid gap-5 md:grid-cols-2">
           <FieldShell {...shell('assignee')}>
-            <InitiativeOwnerPicker
-              value={form.assignee}
-              onChange={(assignee) => onChange({ assignee })}
-              directory={directory}
-              candidates={ownerCandidates}
-              org={org}
-            />
+            <div className="flex items-start gap-2 rounded-lg border border-dashed border-gray-300 bg-surface-50 px-3 py-2.5">
+              <UserX className="mt-0.5 h-4 w-4 shrink-0 text-gray-400" />
+              <div className="text-[12px] leading-relaxed text-gray-600">
+                <span className="font-semibold text-gray-800">Unassigned</span>로 생성합니다.
+                <br />
+                생성된 Jira 페이지에서 Assignee(Initiative Owner)를 지정하세요.
+              </div>
+            </div>
           </FieldShell>
           <div>
             <div className="mb-1.5 flex items-center gap-2">
