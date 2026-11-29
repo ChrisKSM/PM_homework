@@ -29,7 +29,16 @@ interface Props {
   onSyncDueChange: (v: boolean) => void
 }
 
-const FIX_VERSION_CHOICES = ['webOS TV 26 Initial', 'webOS TV 26 MRs', 'webOS TV 26', 'webOS TV 27 Initial', 'webOS TV 27 MRs', 'webOS TV 27']
+const FIX_VERSION_CHOICES = [
+  'webOS TV 26 Initial',
+  'webOS TV 26 MRs',
+  'webOS TV 26',
+  'webOS TV 27 Initial',
+  'webOS TV 27 MRs',
+  'webOS TV 27',
+  'Audio_2026',
+  'Audio_2027',
+]
 
 function selectOptions(values: readonly string[]) {
   return values.map((v) => (
